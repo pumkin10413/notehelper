@@ -67,3 +67,38 @@ Sheets, and any connector that reads the sheet carries that data to wherever the
 That is a deliberate departure from this repo's original "PHI never leaves the machine" rule
 (docs/PHI-SAFETY.md), which assumed a local-only pipeline. Do not quote patient rows into a
 conversation or into any file in this repo; work on the prompt, not on the data.
+
+## Model options considered
+
+### Neutrino-2 (evaluated 2026-12-29 — NOT adopted)
+Fermion Research, released ~2026-12-23. A 26.4B "looped" reasoning model compressed 10.87x to
+**4.80 GB** (1.45 bits/weight) with a **131K-token window that fits in ~6.3 GB RAM**; built on
+Thinking Machines Lab's Inkling-2-Mini. Reported ~102 tok/s on an M5 MacBook Air.
+
+**The one real attraction:** 131K context. The entire 病史 column of any patient fits in a single
+pass, which would delete the whole reason the old Ollama pipeline needed chunked extraction and
+a merged timeline (docs/OPD-RECORDS.md). qwen2.5:7b gave 8–32K; Gemini Nano gave 9,216 tokens.
+
+**Why it was not adopted:**
+1. **Closed runtime.** Requires the proprietary `fv51` format and the closed-source
+   `fermion-research` runtime. It does **not** load in Ollama or LM Studio, so nothing in this
+   repo that speaks to `127.0.0.1:11434` can use it.
+2. **Cannot run in the current backend.** The live tool is an Apps Script bound to a Google
+   Sheet, executing on Google's servers. A local model is unreachable from there without
+   exposing a local endpoint to the internet — unacceptable for PHI.
+3. **Licence.** Fermion Community License v1.1 restricts commercial use by larger organisations.
+   A hospital is a larger organisation; a resident drafting their own notes is a grey area.
+   Check before any hospital use.
+4. **Known instability.** Independent testers report the model getting stuck in endless loops.
+   For a note that must be complete and terminate, that is disqualifying until fixed.
+5. **Benchmarks are self-reported** (98.8% retention across nine benchmarks, Fermion's own eval),
+   one week old at time of writing.
+6. **Reasoning model.** docs/ARCHITECTURE.md picked qwen2.5 partly because it emits no thinking
+   text to strip. A looped reasoning model reintroduces that, for a task that is format
+   transformation rather than reasoning.
+
+**Revisit if** the runtime opens up or an Ollama/GGUF path appears, the loop bug is fixed, and
+independent benchmarks land. The 131K window is worth re-checking then — but note it would mean
+moving generation back onto the Mac, i.e. a local poller that reads 病史 from the sheet, writes
+現病史 back, and runs only while the Mac is on. That would actually *improve* the PHI posture
+versus the current cloud LLM call, at the cost of the sheet no longer being self-sufficient.
